@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OREX POWER SYSTEMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(30, 30, 30, 0.5);
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(45deg, #8A2BE2, #DA70D6);
+            border-radius: 10px;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(45deg, #DA70D6, #8A2BE2);
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1A1A1A;
+            color: #f1f1f1;
+            scrollbar-width: thin;
+            scrollbar-color: #8A2BE2 #1A1A1A;
+        }
+        
+        .glass-card {
+            background: rgba(30, 30, 30, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .shop-title {
+            transition: all 0.3s ease;
+        }
+        
+        .shop-title:hover {
+            transform: scale(1.02);
+            color: #DA70D6;
+        }
+        
+        .btn-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .btn-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 15px rgba(138, 43, 226, 0.7), 0 4px 8px rgba(0, 0, 0, 0.2);
+            outline: 1px solid rgba(138, 43, 226, 0.5);
+        }
+
+        #saveAndSend:hover {
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.7), 0 4px 8px rgba(0, 0, 0, 0.2);
+            outline: 1px solid rgba(34, 197, 94, 0.5);
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        
+        .modal-content {
+            background-color: #252525;
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid #444;
+            width: 80%;
+            max-width: 400px;
+            border-radius: 8px;
+            animation: modalopen 0.4s;
+        }
+        
+        @keyframes modalopen {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #8A2BE2;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .item-card {
+            transition: none;
+        }
+        
+        .item-card:hover {
+            transform: none;
+            box-shadow: none;
+            outline: none;
+        }
+        
+        /* Custom file input styling */
+        .file-input {
+            display: none;
+        }
+        
+        .file-label {
+            display: inline-block;
+            padding: 10px 15px;
+            background-color: #333;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .file-label:hover {
+            background-color: #444;
+        }
+    </style>
+</head>
+<body>
+    <!-- Modal Structure -->
+    <div id="customModal" class="modal">
+        <div class="modal-content glass-card">
+            <div id="modalMessage" class="text-center p-4"></div>
+            <div class="flex justify-center mt-4">
+                <button id="modalClose" class="px-6 py-2 bg-purple-600 rounded-md btn-hover">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content (will be replaced based on navigation) -->
+    <div id="mainContent" class="container mx-auto px-4 py-8">
+        <!-- Content will be dynamically loaded here -->
+    </div>
+
+    <script>
+        // Global variables
+        let currentPage = 'home'; // Default page
+        
+        // DOM Content Loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize the app
+            initApp();
+            
+            // Modal close button
+            document.getElementById('modalClose').addEventListener('click', function() {
+                document.getElementById('customModal').style.display = 'none';
+            });
+            
+            // Navigation
+            document.addEventListener('click', function(e) {
+                if (e.target.id === 'backToHome') {
+                    currentPage = 'home';
+                    loadPage();
+                } else if (e.target.id === 'viewPendingItems') {
+                    currentPage = 'pendingItems';
+                    loadPage();
+                }
+            });
+        });
+        
+        // Initialize the app
+        function initApp() {
+            loadPage();
+            calculateStats();
+            
+            // Handle scroll events
+            // Debounced scroll handler
+            let scrollTimeout;
+            window.addEventListener('scroll', function() {
+                if (currentPage === 'pendingItems') {
+                    clearTimeout(scrollTimeout);
+                    scrollTimeout = setTimeout(() => {
+                        const itemsContainer = document.getElementById('pendingItemsContainer');
+                        if (itemsContainer && !itemsContainer.classList.contains('hidden')) {
+                            // Use requestAnimationFrame for smoother updates
+                            requestAnimationFrame(() => {
+                                itemsContainer.style.opacity = '0.99';
+                                requestAnimationFrame(() => {
+                                    itemsContainer.style.opacity = '1';
+                                });
+                            });
+                        }
+                    }, 50);
+                }
+            });
+        }
+        
+        // Load the appropriate page
+        function loadPage() {
+            const mainContent = document.getElementById('mainContent');
+            
+            if (currentPage === 'home') {
+                mainContent.innerHTML = getHomePage();
+                setupHomePage();
+            } else if (currentPage === 'addCustomer') {
+                mainContent.innerHTML = getAddCustomerPage();
+                setupAddCustomerForm();
+            } else if (currentPage === 'pendingItems') {
+                mainContent.innerHTML = getPendingItemsPage();
+                setTimeout(loadPendingItems, 500); // Simulate loading delay
+            } else if (currentPage === 'repairHistory') {
+                mainContent.innerHTML = getRepairHistoryPage();
+                setTimeout(loadRepairHistory, 500); // Simulate loading delay
+            }
+        }
+        
+        // Get the HTML for Home page
+        function getHomePage() {
+            return `
+                <div class="max-w-2xl mx-auto">
+                    <h1 class="text-4xl font-bold text-center mb-8 shop-title">OREX POWER SYSTEMS</h1>
+                    
+                    <div class="glass-card rounded-lg p-6 mb-6">
+                        <h2 class="text-2xl font-semibold mb-6 text-center">Welcome</h2>
+                        
+                        <div class="flex flex-col space-y-4">
+                            <button id="goToAddCustomer" class="px-6 py-3 bg-gray-800 rounded-md btn-hover text-lg">
+                                Add New Customer
+                            </button>
+                            <button id="viewPendingItems" class="px-6 py-3 bg-gray-800 rounded-md btn-hover text-lg">
+                                View Pending Items
+                            </button>
+                            <button id="viewRepairedItems" class="px-6 py-3 bg-gray-800 rounded-md btn-hover text-lg">
+                                View Repaired Items
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-lg p-6 mb-6">
+                        <h2 class="text-2xl font-semibold mb-6 text-center">Repair Statistics</h2>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="glass-card rounded-lg p-4 text-center">
+                                <h3 class="text-lg font-medium">This Week</h3>
+                                <p id="weekStats" class="text-2xl font-bold">0</p>
+                            </div>
+                            <div class="glass-card rounded-lg p-4 text-center">
+                                <h3 class="text-lg font-medium">This Month</h3>
+                                <p id="monthStats" class="text-2xl font-bold">0</p>
+                            </div>
+                            <div class="glass-card rounded-lg p-4 text-center">
+                                <h3 class="text-lg font-medium">Total</h3>
+                                <p id="totalStats" class="text-2xl font-bold">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Get the HTML for Add Customer page
+        function getAddCustomerPage() {
+            return `
+                <div class="max-w-2xl mx-auto">
+                    <h1 class="text-4xl font-bold text-center mb-8 pulsing-title">OREX POWER SYSTEMS</h1>
+                    
+                    <div class="glass-card rounded-lg p-6 mb-6">
+                        <h2 class="text-2xl font-semibold mb-6 text-center">Add New Customer</h2>
+                        
+                        <form id="customerForm" class="space-y-4">
+                            <div>
+                                <label for="customerName" class="block mb-2">Customer Name</label>
+                                <input type="text" id="customerName" class="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-600">
+                            </div>
+                            
+                            <div>
+                                <label for="phoneNumber" class="block mb-2">Phone Number</label>
+                                <input type="tel" id="phoneNumber" inputmode="numeric" pattern="[0-9]*" onkeypress="return event.charCode >= 48 && event.charCode <= 57" class="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-600">
+                            </div>
+                            
+                            <div>
+                                <label for="itemName" class="block mb-2">Item Name</label>
+                                <input type="text" id="itemName" class="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-600">
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="dateGiven" class="block mb-2">Date Given</label>
+                                    <input type="date" id="dateGiven" class="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-600">
+                                </div>
+                                
+                                <div>
+                                    <label for="estPickupDate" class="block mb-2">Est. Pickup Date</label>
+                                    <input type="date" id="estPickupDate" class="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-600">
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block mb-2">Item Photo</label>
+                                <input type="file" id="itemPhoto" class="file-input" accept="image/*" capture="environment">
+                                <label for="itemPhoto" class="file-label">Choose File</label>
+                                <span id="fileName" class="ml-3 text-sm text-gray-400">No file chosen</span>
+                                <div id="imagePreview" class="mt-2 hidden">
+                                    <img id="previewImage" class="max-w-full h-32 object-contain rounded-md">
+                                </div>
+                            </div>
+                            
+                            <div class="pt-4 flex flex-col sm:flex-row justify-center gap-4">
+                                <button type="button" id="saveAndSend" class="px-6 py-2 bg-green-600 rounded-md btn-hover flex items-center justify-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                        <path d="M13.601 2.326A7.854 7.854 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.933 7.933 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.898 7.898 0 0 0 13.6 2.326zM7.994 14.521a6.573 6.573 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.557 6.557 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592zm3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.729.729 0 0 0-.529.247c-.182.198-.691.677-.691 1.654 0 .977.71 1.916.81 2.049.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232z"/>
+                                    </svg>
+                                    Save & Send to WhatsApp
+                                </button>
+                                <button type="button" id="saveOnly" class="px-6 py-2 bg-gray-700 rounded-md btn-hover">Save Only</button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button id="backToHome" class="px-6 py-2 bg-purple-600 rounded-md btn-hover">Back to Home</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Get the HTML for Repair History page
+        function getRepairHistoryPage() {
+            return `
+                <div class="max-w-4xl mx-auto">
+                    <h1 class="text-4xl font-bold text-center mb-8 pulsing-title">OREX POWER SYSTEMS</h1>
+                    
+                    <div class="glass-card rounded-lg p-6 mb-6">
+                        <h2 class="text-2xl font-semibold mb-6 text-center">Repair History</h2>
+                        
+                        <div id="loadingIndicatorHistory" class="text-center">
+                            <div class="loader"></div>
+                            <p class="mt-2">Loading repair history...</p>
+                        </div>
+                        
+                        <div id="repairHistoryContainer" class="space-y-4 hidden max-h-[70vh] overflow-y-auto will-change-transform">
+                            <!-- Items will be dynamically inserted here -->
+                        </div>
+                        
+                        <div id="noHistoryMessage" class="text-center py-8 hidden">
+                            <p class="text-gray-400">No repair history found.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button id="backToHome" class="px-6 py-2 bg-purple-600 rounded-md btn-hover">Back to Home</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Get the HTML for Pending Items page
+        function getPendingItemsPage() {
+            return `
+                <div class="max-w-4xl mx-auto">
+                    <h1 class="text-4xl font-bold text-center mb-8 pulsing-title">OREX POWER SYSTEMS</h1>
+                    
+                    <div class="glass-card rounded-lg p-6 mb-6">
+                        <h2 class="text-2xl font-semibold mb-6 text-center">Pending Items</h2>
+                        
+                        <div id="loadingIndicator" class="text-center">
+                            <div class="loader"></div>
+                            <p class="mt-2">Loading pending items...</p>
+                        </div>
+                        
+                        <div id="pendingItemsContainer" class="space-y-4 hidden max-h-[70vh] overflow-y-auto will-change-transform">
+                            <!-- Items will be dynamically inserted here -->
+                        </div>
+                        
+                        <div id="noItemsMessage" class="text-center py-8 hidden">
+                            <p class="text-gray-400">No pending items found.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button id="backToHome" class="px-6 py-2 bg-purple-600 rounded-md btn-hover">Back to Home</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Set up the home page
+        function setupHomePage() {
+            document.getElementById('goToAddCustomer').addEventListener('click', function() {
+                currentPage = 'addCustomer';
+                loadPage();
+            });
+            
+            document.getElementById('viewPendingItems').addEventListener('click', function() {
+                currentPage = 'pendingItems';
+                loadPage();
+            });
+            
+            document.getElementById('viewRepairedItems').addEventListener('click', function() {
+                currentPage = 'repairHistory';
+                loadPage();
+            });
+        }
+
+        // Set up the add customer form
+        function setupAddCustomerForm() {
+            // Prevent non-numeric input in phone number field
+            document.getElementById('phoneNumber').addEventListener('input', function(e) {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+            
+            // File input display with preview
+            document.getElementById('itemPhoto').addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                const fileName = file ? file.name : 'No file chosen';
+                document.getElementById('fileName').textContent = fileName;
+                
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        const preview = document.getElementById('previewImage');
+                        preview.src = event.target.result;
+                        document.getElementById('imagePreview').classList.remove('hidden');
+                    }
+                    reader.readAsDataURL(file);
+                } else {
+                    document.getElementById('imagePreview').classList.add('hidden');
+                }
+            });
+            
+            // Save & Send to WhatsApp button
+            document.getElementById('saveAndSend').addEventListener('click', function() {
+                if (validateForm()) {
+                    const customer = {
+                        name: document.getElementById('customerName').value.trim(),
+                        phone: document.getElementById('phoneNumber').value.trim(),
+                        item: document.getElementById('itemName').value.trim(),
+                        dateGiven: document.getElementById('dateGiven').value,
+                        estPickup: document.getElementById('estPickupDate').value
+                    };
+                    
+                    // Format phone number (remove non-numeric characters)
+                    const phoneNumber = customer.phone.replace(/\D/g, '');
+                    
+                    // Create WhatsApp message
+                    const message = `Dear ${customer.name},\n\n` +
+                                   `Thank you for choosing OREX POWER SYSTEMS for your ${customer.item} repair.\n\n` +
+                                   `Repair Details:\n` +
+                                   `- Item: ${customer.item}\n` +
+                                   `- Date Given: ${formatDate(customer.dateGiven)}\n` +
+                                   `- Estimated Pickup: ${formatDate(customer.estPickup)}\n\n` +
+                                   `We appreciate your trust in our service and will notify you once your item is ready.\n\n` +
+                                   `Thank you,\nOREX POWER SYSTEMS`;
+                    
+                    // Encode message for URL
+                    const encodedMessage = encodeURIComponent(message);
+                    
+                    // Save customer data and open WhatsApp
+                    saveCustomerData();
+                    window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
+                    
+                    // Return to home page after a delay
+                    setTimeout(() => {
+                        currentPage = 'home';
+                        loadPage();
+                    }, 1000);
+                }
+            });
+            
+            // Save Only button
+            document.getElementById('saveOnly').addEventListener('click', function() {
+                if (validateForm()) {
+                    saveCustomerData();
+                    showModal('Customer saved successfully!');
+                }
+            });
+        }
+        
+        // Validate the form
+        function validateForm() {
+            const name = document.getElementById('customerName').value.trim();
+            const phone = document.getElementById('phoneNumber').value.trim();
+            const item = document.getElementById('itemName').value.trim();
+            const dateGiven = document.getElementById('dateGiven').value;
+            const estPickup = document.getElementById('estPickupDate').value;
+            
+            if (!name || !phone || !item || !dateGiven || !estPickup) {
+                showModal('Please fill out all required fields.');
+                return false;
+            }
+            
+            return true;
+        }
+        
+        // Save customer data to local storage
+        function saveCustomerData() {
+            // Get form values
+            const customer = {
+                name: document.getElementById('customerName').value.trim(),
+                phone: document.getElementById('phoneNumber').value.trim(),
+                item: document.getElementById('itemName').value.trim(),
+                dateGiven: document.getElementById('dateGiven').value,
+                estPickup: document.getElementById('estPickupDate').value,
+                photo: document.getElementById('previewImage').src || document.getElementById('fileName').textContent,
+                timestamp: new Date().toISOString()
+            };
+            
+            // Get existing data or initialize empty array
+            let pendingItems = JSON.parse(localStorage.getItem('pendingItems')) || [];
+            
+            // Add new customer
+            pendingItems.push(customer);
+            
+            // Save back to local storage
+            localStorage.setItem('pendingItems', JSON.stringify(pendingItems));
+            
+            // Reset form
+            document.getElementById('customerForm').reset();
+            document.getElementById('fileName').textContent = 'No file chosen';
+        }
+        
+        // Load pending items from local storage
+        function loadPendingItems() {
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const itemsContainer = document.getElementById('pendingItemsContainer');
+            const noItemsMessage = document.getElementById('noItemsMessage');
+            
+            // Get data from local storage
+            const pendingItems = JSON.parse(localStorage.getItem('pendingItems')) || [];
+            
+            // Hide loading indicator
+            loadingIndicator.classList.add('hidden');
+            
+            if (pendingItems.length === 0) {
+                noItemsMessage.classList.remove('hidden');
+                itemsContainer.classList.add('hidden');
+            } else {
+                // Clear container
+                itemsContainer.innerHTML = '';
+                
+                // Add each item
+                pendingItems.forEach((item, index) => {
+                    // Ensure the container is visible
+                    itemsContainer.classList.remove('hidden');
+                    noItemsMessage.classList.add('hidden');
+                    const itemCard = document.createElement('div');
+                    itemCard.className = 'glass-card rounded-lg p-4 item-card';
+                    itemCard.innerHTML = `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <h3 class="text-xl font-semibold">${item.name}</h3>
+                                <p class="text-gray-400">${item.phone}</p>
+                            </div>
+                            <div>
+                                <p><span class="font-medium">Item:</span> ${item.item}</p>
+                                <p><span class="font-medium">Photo:</span></p>
+                                ${item.photo.includes('data:image') ? 
+                                  `<img src="${item.photo}" class="mt-2 max-h-40 rounded-md">` : 
+                                  `<p class="text-gray-400">No image available</p>`}
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                            <p><span class="font-medium">Date Given:</span> ${formatDate(item.dateGiven)}</p>
+                            <p><span class="font-medium">Est. Pickup:</span> ${formatDate(item.estPickup)}</p>
+                        </div>
+                        <div class="mt-4">
+                            <div class="mb-3">
+                                <input type="text" data-index="${index}" class="pickup-name-input w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-600" placeholder="Who picked up the item?">
+                            </div>
+                            <div class="flex justify-end gap-2">
+                                <button data-index="${index}" class="delete-btn px-4 py-2 bg-red-600 rounded-md btn-hover text-sm">Delete</button>
+                                <button data-index="${index}" class="remind-btn px-4 py-2 bg-yellow-600 rounded-md btn-hover text-sm">Remind</button>
+                                <button data-index="${index}" class="complete-btn px-4 py-2 bg-green-600 rounded-md btn-hover text-sm disabled:opacity-50" disabled>Pick-uped</button>
+                            </div>
+                        </div>
+                    `;
+                    itemsContainer.appendChild(itemCard);
+                });
+                
+                itemsContainer.classList.remove('hidden');
+                
+                // Add button event listeners
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        if (confirm('Are you sure you want to delete this item?')) {
+                            deleteItem(parseInt(this.dataset.index));
+                        }
+                    });
+                });
+
+                document.querySelectorAll('.remind-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        remindItem(parseInt(this.dataset.index));
+                    });
+                });
+
+                // Add input event for pickup name
+                document.querySelectorAll('.pickup-name-input').forEach(input => {
+                    input.addEventListener('input', function() {
+                        const index = this.dataset.index;
+                        const pickupBtn = document.querySelector(`.complete-btn[data-index="${index}"]`);
+                        pickupBtn.disabled = this.value.trim() === '';
+                    });
+                });
+
+                document.querySelectorAll('.complete-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        finishItem(parseInt(this.dataset.index), 'completed');
+                    });
+                });
+            }
+            
+            function deleteItem(index) {
+                let pendingItems = JSON.parse(localStorage.getItem('pendingItems')) || [];
+                pendingItems.splice(index, 1);
+                localStorage.setItem('pendingItems', JSON.stringify(pendingItems));
+                loadPendingItems();
+                showModal('Item deleted successfully!');
+            }
+            
+            function finishItem(index, status) {
+                let pendingItems = JSON.parse(localStorage.getItem('pendingItems')) || [];
+                const completedItem = pendingItems.splice(index, 1)[0];
+                
+                // Get pickup name from input
+                const pickupName = document.querySelector(`.pickup-name-input[data-index="${index}"]`).value.trim();
+                
+                completedItem.status = 'completed';
+                completedItem.completionDate = new Date().toISOString();
+                completedItem.pickedUpBy = pickupName;
+                localStorage.setItem('pendingItems', JSON.stringify(pendingItems));
+                
+                // Add to repair history
+                let repairHistory = JSON.parse(localStorage.getItem('repairHistory')) || [];
+                repairHistory.push(completedItem);
+                localStorage.setItem('repairHistory', JSON.stringify(repairHistory));
+                
+                // Create WhatsApp pickup confirmation message
+                const message = `Dear ${completedItem.name},\n\n` +
+                               `Your ${completedItem.item} has been successfully picked up by ${pickupName}.\n\n` +
+                               `Repair Details:\n` +
+                               `- Item: ${completedItem.item}\n` +
+                               `- Date Given: ${formatDate(completedItem.dateGiven)}\n` +
+                               `- Estimated Pickup: ${formatDate(completedItem.estPickup)}\n` +
+                               `- Actual Pickup: ${formatDate(new Date().toISOString())}\n\n` +
+                               `Thank you for choosing OREX POWER SYSTEMS for your repair needs.\n\n` +
+                               `We appreciate your business!`;
+                
+                // Encode message for URL
+                const encodedMessage = encodeURIComponent(message);
+                const phoneNumber = completedItem.phone.replace(/\D/g, '');
+                
+                // Open WhatsApp
+                window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
+                
+                loadPendingItems();
+                calculateStats(); // Update statistics
+            }
+            
+            function remindItem(index) {
+                let pendingItems = JSON.parse(localStorage.getItem('pendingItems')) || [];
+                const item = pendingItems[index];
+                
+                // Create WhatsApp message
+                const message = `Dear ${item.name},\n\n` +
+                               `Your ${item.item} repair is now complete and ready for pickup!\n\n` +
+                               `You can collect it from our shop during working hours.\n\n` +
+                               `Thank you for choosing OREX POWER SYSTEMS.`;
+                
+                // Encode message for URL
+                const encodedMessage = encodeURIComponent(message);
+                const phoneNumber = item.phone.replace(/\D/g, '');
+                
+                // Update last reminded date
+                item.lastReminded = new Date().toISOString();
+                localStorage.setItem('pendingItems', JSON.stringify(pendingItems));
+                
+                // Open WhatsApp
+                window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, '_blank');
+                
+                showModal(`Reminder sent to ${item.name} (${item.phone}) about ${item.item}`);
+            }
+        }
+        
+        // Load repair history from local storage
+        function loadRepairHistory() {
+            const loadingIndicator = document.getElementById('loadingIndicatorHistory');
+            const historyContainer = document.getElementById('repairHistoryContainer');
+            const noHistoryMessage = document.getElementById('noHistoryMessage');
+            
+            // Get data from local storage
+            const repairHistory = JSON.parse(localStorage.getItem('repairHistory')) || [];
+            
+            // Hide loading indicator
+            loadingIndicator.classList.add('hidden');
+            
+            if (repairHistory.length === 0) {
+                noHistoryMessage.classList.remove('hidden');
+                historyContainer.classList.add('hidden');
+            } else {
+                // Clear container
+                historyContainer.innerHTML = '';
+                
+                // Add each item
+                repairHistory.forEach((item, index) => {
+                    // Ensure the container is visible
+                    historyContainer.classList.remove('hidden');
+                    noHistoryMessage.classList.add('hidden');
+                    const itemCard = document.createElement('div');
+                    itemCard.className = 'glass-card rounded-lg p-4 item-card';
+                    itemCard.innerHTML = `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <h3 class="text-xl font-semibold">${item.name}</h3>
+                                <p class="text-gray-400">${item.phone}</p>
+                            </div>
+                            <div>
+                                <p><span class="font-medium">Item:</span> ${item.item}</p>
+                                <p><span class="font-medium">Photo:</span></p>
+                                ${item.photo.includes('data:image') ? 
+                                  `<img src="${item.photo}" class="mt-2 max-h-40 rounded-md">` : 
+                                  `<p class="text-gray-400">No image available</p>`}
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                            <p><span class="font-medium">Date Given:</span> ${formatDate(item.dateGiven)}</p>
+                            <p><span class="font-medium">Est. Pickup:</span> ${formatDate(item.estPickup)}</p>
+                            <p><span class="font-medium">Completed:</span> ${formatDate(item.completionDate)}</p>
+                        </div>
+                        <div class="mt-4 flex justify-end">
+                            <button data-index="${index}" class="delete-history-btn px-4 py-2 bg-red-600 rounded-md btn-hover text-sm">Delete</button>
+                        </div>
+                    `;
+                    historyContainer.appendChild(itemCard);
+                });
+                
+                historyContainer.classList.remove('hidden');
+                
+                // Add button event listeners
+                document.querySelectorAll('.delete-history-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        if (confirm('Are you sure you want to delete this history item?')) {
+                            deleteHistoryItem(parseInt(this.dataset.index));
+                        }
+                    });
+                });
+            }
+            
+            function deleteHistoryItem(index) {
+                let repairHistory = JSON.parse(localStorage.getItem('repairHistory')) || [];
+                repairHistory.splice(index, 1);
+                localStorage.setItem('repairHistory', JSON.stringify(repairHistory));
+                loadRepairHistory();
+                showModal('History item deleted successfully!');
+            }
+        }
+
+        // Calculate repair statistics
+        function calculateStats() {
+            const repairHistory = JSON.parse(localStorage.getItem('repairHistory')) || [];
+            const now = new Date();
+            const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+            
+            const weekCount = repairHistory.filter(item => {
+                const itemDate = new Date(item.completionDate);
+                return itemDate >= oneWeekAgo;
+            }).length;
+            
+            const monthCount = repairHistory.filter(item => {
+                const itemDate = new Date(item.completionDate);
+                return itemDate >= oneMonthAgo;
+            }).length;
+            
+            document.getElementById('weekStats').textContent = weekCount;
+            document.getElementById('monthStats').textContent = monthCount;
+            document.getElementById('totalStats').textContent = repairHistory.length;
+        }
+
+        // Format date for display
+        function formatDate(dateString) {
+            if (!dateString) return 'Not specified';
+            const options = { year: 'numeric', month: 'short', day: 'numeric' };
+            return new Date(dateString).toLocaleDateString(undefined, options);
+        }
+        
+        // Show custom modal
+        function showModal(message) {
+            document.getElementById('modalMessage').innerHTML = message;
+            document.getElementById('customModal').style.display = 'block';
+        }
+    </script>
+    
+    <footer class="bg-black text-white py-6 mt-8">
+        <div class="container mx-auto px-4 text-center">
+            <div class="border-t border-gray-700 w-1/4 mx-auto my-4"></div>
+            <p class="text-sm">Contact: <a href="tel:86060408189" class="text-purple-400">86060408189</a></p>
+            <p class="text-sm mt-2">Email: <a href="mailto:notvalo052@gmail.com" class="text-purple-400">notvalo052@gmail.com</a></p>
+            <p class="text-xs mt-4 text-gray-500">© J-C0DES</p>
+        </div>
+    </footer>
+</body>
+</html>
